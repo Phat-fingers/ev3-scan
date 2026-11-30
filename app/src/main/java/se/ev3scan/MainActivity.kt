@@ -351,8 +351,8 @@ fun BatteryTab(vm: ScannerViewModel, s: UiState) {
         Section("Ström & spänning") {
             Row2("Spänning", f(m.voltageV, 1, "V"))
             Row2("Ström", f(m.currentA, 1, "A"))
-            Row2("Topp laddning (session)", f(s.peakChargeKw, 1, "kW"))
-            Row2("Topp uttag (session)", f(s.peakDischargeKw, 1, "kW"))
+            if (s.peakChargeKw >= 0.1) Row2("Topp laddning (session)", f(s.peakChargeKw, 1, "kW"))
+            if (s.peakDischargeKw >= 0.1) Row2("Topp förbrukning (session)", f(s.peakDischargeKw, 1, "kW"))
             Row2("12V-batteri", f(m.auxV, 1, "V"))
             TextButton(onClick = vm::resetPeaks) { Text("Nollställ toppar") }
         }
@@ -420,8 +420,11 @@ fun ChargingSection(s: UiState, m: BatteryMain) {
             Row2("Laddstation max", "${f(c.evseMaxVoltage, 0, "V")} · ${f(c.evseMaxCurrent, 0, "A")}")
             Row2("Laddstation nu", "${f(c.evseVoltage, 1, "V")} · ${f(c.evseCurrent, 1, "A")}")
         }
-        Row2("Ombordladdare AC", "${f(c.obcAcCurrent, 1, "A")} · ${i(c.obcAcVoltage, "V")}")
-        Row2("Ombordladdare DC", "${f(c.obcDcCurrent, 1, "A")} · ${f(c.obcDcVoltage, 0, "V")}")
+        // Ombordladdaren används bara vid AC-laddning; vid DC går strömmen förbi den
+        if (c.dcCharging != true) {
+            Row2("Ombordladdare in (AC)", "${f(c.obcAcCurrent, 1, "A")} · ${i(c.obcAcVoltage, "V")}")
+            Row2("Ombordladdare ut (DC)", f(c.obcDcCurrent, 1, "A"))
+        }
         Row2("Laddkabel ansluten", yn(s.isPlugged))
         Row2("Laddsignal (CP)", "${f(c.cpVoltage, 1, "V")} · ${f(c.cpDuty, 1, "%")}")
         val mins = listOfNotNull(c.acMinutesSincePlug, c.dcMinutesSincePlug).maxOrNull()
