@@ -358,7 +358,7 @@ fun BatteryTab(vm: ScannerViewModel, s: UiState) {
         }
 
         Section("Temperaturer") {
-            Row2("Batteri max / min", "${i(m.tempMax)} / ${i(m.tempMin, "°C")}")
+            Row2("Batteri (lägst–högst)", tempRange(m.tempMin, m.tempMax))
             Row2("Inlopp (kylvätska)", i(m.inletTemp, "°C"))
             Row2("Moduler", if (m.moduleTemps.isEmpty()) "–" else m.moduleTemps.joinToString(" · ") + " °C")
         }
@@ -430,8 +430,15 @@ fun ChargingSection(s: UiState, m: BatteryMain) {
         val mins = listOfNotNull(c.acMinutesSincePlug, c.dcMinutesSincePlug).maxOrNull()
         Row2("Tid sedan inkoppling", i(mins, "min"))
         Row2("Laddintag AC / DC", "${i(c.acInletT)} / ${i(c.dcInletT1)} °C")
-        Row2("Batteritemperatur", "${i(m.tempMin)} … ${i(m.tempMax, "°C")}")
+        Row2("Batteritemperatur", tempRange(m.tempMin, m.tempMax))
     }
+}
+
+/** "8–13 °C", eller "8 °C" om min och max är lika. */
+private fun tempRange(lo: Int?, hi: Int?): String = when {
+    lo == null && hi == null -> "–"
+    lo == null || hi == null || lo == hi -> "${hi ?: lo} °C"
+    else -> "$lo–$hi °C"
 }
 
 private fun yn(b: Boolean?) = when (b) { true -> "Ja"; false -> "Nej"; null -> "–" }
