@@ -50,10 +50,51 @@ jobs:
           name: EV3Scan-apk
           path: EV3Scan-*.apk
 
+      - name: VirusTotal scan
+        id: vt
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          APK: EV3Scan-${{ github.run_number }}.apk
+        run: |
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          if [ -z "$VT_API_KEY" ]; then
+            echo "Ingen VT_API_KEY – hoppar över VirusTotal"
+            exit 0
+          fi
+          # Ladda upp och vänta på resultatet (max ~5 min). Ett fel här stoppar inte releasen.
+          ID=$(curl -sS -X POST https://www.virustotal.com/api/v3/files \
+                 -H "x-apikey: $VT_API_KEY" -F "file=@$APK" | jq -r '.data.id // empty') || true
+          if [ -z "$ID" ]; then echo "Uppladdning misslyckades"; exit 0; fi
+          for i in $(seq 1 20); do
+            sleep 15
+            R=$(curl -sS https://www.virustotal.com/api/v3/analyses/$ID -H "x-apikey: $VT_API_KEY") || continue
+            if [ "$(echo "$R" | jq -r '.data.attributes.status')" = "completed" ]; then
+              MAL=$(echo "$R" | jq '.data.attributes.stats.malicious')
+              SUS=$(echo "$R" | jq '.data.attributes.stats.suspicious')
+              TOT=$(echo "$R" | jq '[.data.attributes.stats[]] | add')
+              echo "result=$MAL skadliga, $SUS misstänkta av $TOT antivirusprogram" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+          echo "url=https://www.virustotal.com/gui/file/$SHA" >> "$GITHUB_OUTPUT"
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.vt.outputs.sha }}
+          VT_URL: ${{ steps.vt.outputs.url }}
+          VT_RESULT: ${{ steps.vt.outputs.result }}
         run: |
+          {
+            echo "Automatiskt bygge från ${{ github.sha }}"
+            echo
+            echo "**SHA-256:** \`$SHA\`"
+            if [ -n "$VT_URL" ]; then
+              echo
+              echo "**VirusTotal:** ${VT_RESULT:-skanning pågår} – [visa rapport]($VT_URL)"
+            fi
+          } > notes.md
           gh release create "build-${{ github.run_number }}" "EV3Scan-${{ github.run_number }}.apk" \
             --title "EV3 Scan build ${{ github.run_number }}" \
-            --notes "Automatiskt bygge från ${{ github.sha }}" --latest
+            --notes-file notes.md --latest
