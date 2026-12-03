@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # behövs för att hitta förra versionens tagg till changeloggen
 
       - uses: actions/setup-java@v4
         with:
@@ -79,6 +81,16 @@ jobs:
           done
           echo "url=https://www.virustotal.com/gui/file/$SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Changelog
+        run: |
+          PREV=$(git describe --tags --abbrev=0 --match 'build-*' 2>/dev/null || true)
+          RANGE=${PREV:+$PREV..}HEAD
+          # Tekniska commits (omkörningar, README, CI) visas inte för användarna
+          git log $RANGE --no-merges --pretty='- %s' \
+            | grep -v -E '^- (Retry|Trigger|README|Docs|CI:|Merge)' > changes.md || true
+          [ -s changes.md ] || echo "- Inga synliga ändringar" > changes.md
+          echo "Ändringar sedan ${PREV:-första versionen}:"; cat changes.md
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,7 +99,11 @@ jobs:
           VT_RESULT: ${{ steps.vt.outputs.result }}
         run: |
           {
-            echo "Automatiskt bygge från ${{ github.sha }}"
+            echo "## Nytt i den här versionen"
+            cat changes.md
+            echo
+            echo "---"
+            echo "Byggd automatiskt från ${{ github.sha }}"
             echo
             echo "**SHA-256:** \`$SHA\`"
             if [ -n "$VT_URL" ]; then

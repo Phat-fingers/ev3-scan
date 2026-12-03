@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -175,7 +176,7 @@ fun Header(s: UiState, onDisconnect: () -> Unit) {
             Text(s.status, color = Muted, fontSize = 13.sp, maxLines = 2)
         }
         if (s.conn == ConnState.CONNECTED || s.conn == ConnState.INITIALIZING || s.conn == ConnState.CONNECTING) {
-            TextButton(onClick = onDisconnect) { Text("Koppla från") }
+            TextButton(onClick = onDisconnect) { Text(stringResource(R.string.disconnect)) }
         }
     }
 }
@@ -195,15 +196,13 @@ fun ConnectScreen(
     var showLog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text(
-            "1. Sätt i din OBD2-adapter (Bluetooth LE) i OBD-uttaget under ratten, vänster sida.\n" +
-                "2. Slå på bilen så den är i READY (eller laddar).\n" +
-                "3. Sök och välj adaptern.\n\nParkoppla INTE adaptern i Androids Bluetooth-inställningar – appen ansluter själv.",
+            stringResource(R.string.connect_instructions),
             color = Muted, fontSize = 14.sp,
         )
         Spacer(Modifier.height(16.dp))
 
         if (!permsOk) {
-            Button(onClick = requestPerms, modifier = Modifier.fillMaxWidth()) { Text("Ge Bluetooth-behörighet") }
+            Button(onClick = requestPerms, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.grant_bt)) }
             return@Column
         }
 
@@ -211,19 +210,19 @@ fun ConnectScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.width(24.dp).height(24.dp))
                 Spacer(Modifier.width(12.dp))
-                Text("Ansluter …")
+                Text(stringResource(R.string.connecting))
             }
             Spacer(Modifier.height(12.dp))
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (s.lastAddress != null) {
-                Button(onClick = onConnectLast, enabled = s.conn == ConnState.IDLE) { Text("Anslut senaste") }
+                Button(onClick = onConnectLast, enabled = s.conn == ConnState.IDLE) { Text(stringResource(R.string.connect_last)) }
             }
             OutlinedButton(onClick = onScan, enabled = s.conn != ConnState.CONNECTING) {
-                Text(if (s.conn == ConnState.SCANNING) "Söker …" else "Sök adapter")
+                Text(if (s.conn == ConnState.SCANNING) stringResource(R.string.searching) else stringResource(R.string.scan_adapter))
             }
-            TextButton(onClick = { showLog = !showLog }) { Text(if (showLog) "Dölj logg" else "Logg") }
+            TextButton(onClick = { showLog = !showLog }) { Text(if (showLog) stringResource(R.string.hide_log) else stringResource(R.string.log)) }
         }
         Spacer(Modifier.height(12.dp))
 
@@ -232,9 +231,7 @@ fun ConnectScreen(
         } else {
             if (s.conn == ConnState.IDLE && s.devices.isNotEmpty() && s.devices.none { it.looksLikeObd }) {
                 Text(
-                    "Ser du inte din adapter? Den måste vara av typen Bluetooth LE (ofta märkt \"BLE\" eller \"4.0\"). " +
-                        "Äldre adaptrar med vanlig Bluetooth fungerar inte. Testad med UniCarScan UCSI-2100. " +
-                        "Prova adaptrar i listan nedan om namnet är okänt.",
+                    stringResource(R.string.adapter_hint),
                     color = Orange, fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -249,7 +246,7 @@ fun ConnectScreen(
                     ) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(d.name ?: "(okänt namn)", fontWeight = FontWeight.SemiBold)
+                                Text(d.name ?: stringResource(R.string.unknown_name), fontWeight = FontWeight.SemiBold)
                                 Text(d.address, color = Muted, fontSize = 12.sp)
                             }
                             Text("${d.rssi} dBm", color = Muted, fontSize = 12.sp)
@@ -272,7 +269,7 @@ fun ConnectedScreen(vm: ScannerViewModel, s: UiState) {
     }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab, containerColor = Color(0xFF101418)) {
-            listOf("Batteri", "Celler", "Logg").forEachIndexed { idx, title ->
+            listOf(stringResource(R.string.tab_battery), stringResource(R.string.tab_cells), stringResource(R.string.tab_log)).forEachIndexed { idx, title ->
                 Tab(selected = tab == idx, onClick = { tab = idx }, text = { Text(title) })
             }
         }
@@ -293,7 +290,7 @@ fun BatteryTab(vm: ScannerViewModel, s: UiState) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (m == null) {
-            Text("Väntar på data från batteriet …", color = Muted)
+            Text(stringResource(R.string.waiting_battery), color = Muted)
             return@Column
         }
 
@@ -320,9 +317,9 @@ fun BatteryTab(vm: ScannerViewModel, s: UiState) {
                         Text(
                             when {
                                 p == null -> ""
-                                p < -0.3 -> if (s.isCharging == true) "laddar" else "regenererar"
-                                p > 0.3 -> "förbrukar"
-                                else -> "vila"
+                                p < -0.3 -> if (s.isCharging == true) stringResource(R.string.state_charging) else stringResource(R.string.state_regen)
+                                p > 0.3 -> stringResource(R.string.state_using)
+                                else -> stringResource(R.string.state_idle)
                             },
                             color = Muted, fontSize = 13.sp,
                         )
@@ -335,7 +332,7 @@ fun BatteryTab(vm: ScannerViewModel, s: UiState) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Display-SoC ${f(h?.socDisplay)} %  ·  BMS-SoC ${f(m.socBms)} %",
+                    stringResource(R.string.soc_line, f(h?.socDisplay), f(m.socBms)),
                     color = Muted, fontSize = 12.sp,
                 )
             }
@@ -343,32 +340,32 @@ fun BatteryTab(vm: ScannerViewModel, s: UiState) {
 
         if (s.isCharging == true || s.isPlugged == true) ChargingSection(s, m)
 
-        Section("Batterihälsa") {
-            Row2("SoH", f(h?.sohPct, 1, "%"))
-            Row2("Kvarvarande energi (BMS)", f(h?.remainingKwh, 1, "kWh"))
+        Section(stringResource(R.string.sec_health)) {
+            Row2(stringResource(R.string.soh), f(h?.sohPct, 1, "%"))
+            Row2(stringResource(R.string.remaining_energy), f(h?.remainingKwh, 1, "kWh"))
         }
 
-        Section("Ström & spänning") {
-            Row2("Spänning", f(m.voltageV, 1, "V"))
-            Row2("Ström", f(m.currentA, 1, "A"))
-            if (s.peakChargeKw >= 0.1) Row2("Topp laddning (session)", f(s.peakChargeKw, 1, "kW"))
-            if (s.peakDischargeKw >= 0.1) Row2("Topp förbrukning (session)", f(s.peakDischargeKw, 1, "kW"))
-            Row2("12V-batteri", f(m.auxV, 1, "V"))
-            TextButton(onClick = vm::resetPeaks) { Text("Nollställ toppar") }
+        Section(stringResource(R.string.sec_power)) {
+            Row2(stringResource(R.string.voltage), f(m.voltageV, 1, "V"))
+            Row2(stringResource(R.string.current), f(m.currentA, 1, "A"))
+            if (s.peakChargeKw >= 0.1) Row2(stringResource(R.string.peak_charge), f(s.peakChargeKw, 1, "kW"))
+            if (s.peakDischargeKw >= 0.1) Row2(stringResource(R.string.peak_use), f(s.peakDischargeKw, 1, "kW"))
+            Row2(stringResource(R.string.aux_battery), f(m.auxV, 1, "V"))
+            TextButton(onClick = vm::resetPeaks) { Text(stringResource(R.string.reset_peaks)) }
         }
 
-        Section("Temperaturer") {
-            Row2("Batteri (lägst–högst)", tempRange(m.tempMin, m.tempMax))
-            Row2("Inlopp (kylvätska)", i(m.inletTemp, "°C"))
-            Row2("Moduler", if (m.moduleTemps.isEmpty()) "–" else m.moduleTemps.joinToString(" · ") + " °C")
+        Section(stringResource(R.string.sec_temps)) {
+            Row2(stringResource(R.string.temp_battery_range), tempRange(m.tempMin, m.tempMax))
+            Row2(stringResource(R.string.temp_inlet), i(m.inletTemp, "°C"))
+            Row2(stringResource(R.string.temp_modules), if (m.moduleTemps.isEmpty()) "–" else m.moduleTemps.joinToString(" · ") + " °C")
         }
 
-        Section("Celler") {
-            Row2("Högsta cell", "${f(m.cellMaxV, 2, "V")}  (#${i(m.cellMaxNo)})")
-            Row2("Lägsta cell", "${f(m.cellMinV, 2, "V")}  (#${i(m.cellMinNo)})")
+        Section(stringResource(R.string.sec_cells)) {
+            Row2(stringResource(R.string.cell_highest), "${f(m.cellMaxV, 2, "V")}  (#${i(m.cellMaxNo)})")
+            Row2(stringResource(R.string.cell_lowest), "${f(m.cellMinV, 2, "V")}  (#${i(m.cellMinNo)})")
             val delta = m.cellDeltaMv
             Row2(
-                "Skillnad", f(delta, 0, "mV"),
+                stringResource(R.string.cell_delta), f(delta, 0, "mV"),
                 valueColor = when {
                     delta == null -> Color.White
                     delta <= 40 -> Green
@@ -380,57 +377,57 @@ fun BatteryTab(vm: ScannerViewModel, s: UiState) {
 
         if (!(s.isCharging == true || s.isPlugged == true)) ChargingSection(s, m)
 
-        Section("Status") {
-            Row2("Laddar", yn(s.isCharging))
-            Row2("Laddkabel ansluten", yn(s.isPlugged))
-            Row2("Huvudrelä", yn(s.charger.mainRelay ?: m.mainRelay))
-            Row2("Motorvarvtal", i(m.motorRpm, "rpm"))
-            Row2("Isolationsresistans", i(m.isolationKohm, "kΩ"))
+        Section(stringResource(R.string.sec_status)) {
+            Row2(stringResource(R.string.charging), yn(s.isCharging))
+            Row2(stringResource(R.string.plugged), yn(s.isPlugged))
+            Row2(stringResource(R.string.main_relay), yn(s.charger.mainRelay ?: m.mainRelay))
+            Row2(stringResource(R.string.motor_rpm), i(m.motorRpm, "rpm"))
+            Row2(stringResource(R.string.isolation), i(m.isolationKohm, "kΩ"))
         }
 
-        Section("Livstid") {
-            Row2("Totalt laddat", f(m.cumChargeKwh, 1, "kWh"))
-            Row2("Totalt förbrukat", f(m.cumDischargeKwh, 1, "kWh"))
-            Row2("Laddat Ah / urladdat Ah", "${f(m.cumChargeAh, 0)} / ${f(m.cumDischargeAh, 0)}")
-            Row2("Drifttid", f(m.operatingHours, 0, "h"))
+        Section(stringResource(R.string.sec_lifetime)) {
+            Row2(stringResource(R.string.total_charged), f(m.cumChargeKwh, 1, "kWh"))
+            Row2(stringResource(R.string.total_used), f(m.cumDischargeKwh, 1, "kWh"))
+            Row2(stringResource(R.string.ah_line), "${f(m.cumChargeAh, 0)} / ${f(m.cumDischargeAh, 0)}")
+            Row2(stringResource(R.string.operating_time), f(m.operatingHours, 0, "h"))
         }
 
-        Text("Adapter: ${s.elmVersion ?: "–"}", color = Muted, fontSize = 12.sp)
+        Text(stringResource(R.string.adapter_label, s.elmVersion ?: "–"), color = Muted, fontSize = 12.sp)
     }
 }
 
 @Composable
 fun ChargingSection(s: UiState, m: BatteryMain) {
     val c = s.charger
-    Section("Laddning") {
+    Section(stringResource(R.string.sec_charging)) {
         if (!s.vcmsOk) {
-            Text("Laddstyrenheten (744) svarar inte – visar bara batteriets värden.", color = Muted, fontSize = 12.sp)
+            Text(stringResource(R.string.vcms_no_answer), color = Muted, fontSize = 12.sp)
         }
         val type = when {
-            c.dcCharging == true -> "DC (snabbladdning)"
-            c.acCharging == true -> "AC"
-            s.isCharging == true -> "Ja"
-            else -> "Nej"
+            c.dcCharging == true -> stringResource(R.string.charge_dc)
+            c.acCharging == true -> stringResource(R.string.charge_ac)
+            s.isCharging == true -> stringResource(R.string.yes)
+            else -> stringResource(R.string.no)
         }
-        Row2("Laddar", type, valueColor = if (s.isCharging == true) Green else Color.White)
-        Row2("Effekt in i batteriet", f(m.powerKw?.let { maxOf(0.0, -it) }, 1, "kW"))
-        Row2("Ström in", f(m.currentA?.let { maxOf(0.0, -it) }, 1, "A"))
-        Row2("Laddmål (BMS)", "${f(m.targetVoltageV, 1, "V")} · ${f(m.targetCurrentA, 1, "A")}")
+        Row2(stringResource(R.string.charging), type, valueColor = if (s.isCharging == true) Green else Color.White)
+        Row2(stringResource(R.string.power_in), f(m.powerKw?.let { maxOf(0.0, -it) }, 1, "kW"))
+        Row2(stringResource(R.string.current_in), f(m.currentA?.let { maxOf(0.0, -it) }, 1, "A"))
+        Row2(stringResource(R.string.target), "${f(m.targetVoltageV, 1, "V")} · ${f(m.targetCurrentA, 1, "A")}")
         if (c.dcCharging == true || c.evseMaxCurrent?.let { it > 0 } == true) {
-            Row2("Laddstation max", "${f(c.evseMaxVoltage, 0, "V")} · ${f(c.evseMaxCurrent, 0, "A")}")
-            Row2("Laddstation nu", "${f(c.evseVoltage, 1, "V")} · ${f(c.evseCurrent, 1, "A")}")
+            Row2(stringResource(R.string.evse_max), "${f(c.evseMaxVoltage, 0, "V")} · ${f(c.evseMaxCurrent, 0, "A")}")
+            Row2(stringResource(R.string.evse_now), "${f(c.evseVoltage, 1, "V")} · ${f(c.evseCurrent, 1, "A")}")
         }
         // Ombordladdaren används bara vid AC-laddning; vid DC går strömmen förbi den
         if (c.dcCharging != true) {
-            Row2("Ombordladdare in (AC)", "${f(c.obcAcCurrent, 1, "A")} · ${i(c.obcAcVoltage, "V")}")
-            Row2("Ombordladdare ut (DC)", f(c.obcDcCurrent, 1, "A"))
+            Row2(stringResource(R.string.obc_in), "${f(c.obcAcCurrent, 1, "A")} · ${i(c.obcAcVoltage, "V")}")
+            Row2(stringResource(R.string.obc_out), f(c.obcDcCurrent, 1, "A"))
         }
-        Row2("Laddkabel ansluten", yn(s.isPlugged))
-        Row2("Laddsignal (CP)", "${f(c.cpVoltage, 1, "V")} · ${f(c.cpDuty, 1, "%")}")
+        Row2(stringResource(R.string.plugged), yn(s.isPlugged))
+        Row2(stringResource(R.string.cp_signal), "${f(c.cpVoltage, 1, "V")} · ${f(c.cpDuty, 1, "%")}")
         val mins = listOfNotNull(c.acMinutesSincePlug, c.dcMinutesSincePlug).maxOrNull()
-        Row2("Tid sedan inkoppling", i(mins, "min"))
-        Row2("Laddintag AC / DC", "${i(c.acInletT)} / ${i(c.dcInletT1)} °C")
-        Row2("Batteritemperatur", tempRange(m.tempMin, m.tempMax))
+        Row2(stringResource(R.string.since_plug), i(mins, "min"))
+        Row2(stringResource(R.string.inlet_temps), "${i(c.acInletT)} / ${i(c.dcInletT1)} °C")
+        Row2(stringResource(R.string.battery_temp), tempRange(m.tempMin, m.tempMax))
     }
 }
 
@@ -441,7 +438,8 @@ private fun tempRange(lo: Int?, hi: Int?): String = when {
     else -> "$lo–$hi °C"
 }
 
-private fun yn(b: Boolean?) = when (b) { true -> "Ja"; false -> "Nej"; null -> "–" }
+@Composable
+private fun yn(b: Boolean?) = when (b) { true -> stringResource(R.string.yes); false -> stringResource(R.string.no); null -> "–" }
 
 @Composable
 fun Section(title: String, content: @Composable () -> Unit) {
@@ -467,14 +465,14 @@ fun CellsTab(s: UiState) {
     val cells = s.cells
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         if (cells.isEmpty()) {
-            Text("Läser cellspänningar …", color = Muted)
+            Text(stringResource(R.string.reading_cells), color = Muted)
             return@Column
         }
         val valid = cells.filter { it > 0.5 }
         val max = valid.maxOrNull() ?: 0.0
         val min = valid.minOrNull() ?: 0.0
         Text(
-            "${valid.size} celler  ·  max ${f(max, 2)} V  ·  min ${f(min, 2)} V  ·  Δ ${f((max - min) * 1000, 0)} mV",
+            stringResource(R.string.cells_summary, valid.size, f(max, 2), f(min, 2), f((max - min) * 1000, 0)),
             color = Muted, fontSize = 13.sp,
         )
         Spacer(Modifier.height(8.dp))
@@ -515,21 +513,23 @@ fun LogView(vm: ScannerViewModel, s: UiState, modifier: Modifier = Modifier) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    label = { Text("Kommando, t.ex. 220101 eller ATRV") },
+                    label = { Text(stringResource(R.string.cmd_hint)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { vm.sendManual(input) }),
                 )
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { vm.sendManual(input) }) { Text("Skicka") }
+                Button(onClick = { vm.sendManual(input) }) { Text(stringResource(R.string.send)) }
             }
         }
         val ctx = LocalContext.current
         val scope = rememberCoroutineScope()
         var dumping by remember { mutableStateOf(false) }
+        val rawSubject = stringResource(R.string.raw_subject)
+        val shareTitle = stringResource(R.string.share_raw)
         Row {
-            TextButton(onClick = vm::clearLog) { Text("Rensa") }
+            TextButton(onClick = vm::clearLog) { Text(stringResource(R.string.clear)) }
             if (s.conn == ConnState.CONNECTED) {
                 TextButton(enabled = !dumping, onClick = {
                     dumping = true
@@ -538,12 +538,12 @@ fun LogView(vm: ScannerViewModel, s: UiState, modifier: Modifier = Modifier) {
                         dumping = false
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "EV3 Scan rådata")
+                            putExtra(Intent.EXTRA_SUBJECT, rawSubject)
                             putExtra(Intent.EXTRA_TEXT, text)
                         }
-                        ctx.startActivity(Intent.createChooser(send, "Dela rådata"))
+                        ctx.startActivity(Intent.createChooser(send, shareTitle))
                     }
-                }) { Text(if (dumping) "Läser …" else "Dela rådata") }
+                }) { Text(if (dumping) stringResource(R.string.reading) else shareTitle) }
             }
         }
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {

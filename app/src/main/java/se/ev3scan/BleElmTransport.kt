@@ -54,7 +54,7 @@ class BleElmTransport(
                 pendingConnect?.complete(true)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 pendingConnect?.complete(false)
-                pendingResponse?.completeExceptionally(ElmException("Bluetooth frånkopplad"))
+                pendingResponse?.completeExceptionally(DisconnectedException())
                 if (!userClosed) onDisconnected()
             }
         }
@@ -104,7 +104,7 @@ class BleElmTransport(
 
     suspend fun connect(device: BluetoothDevice) {
         userClosed = false
-        log("Ansluter till ${device.name ?: device.address} …")
+        log("Connecting to ${device.name ?: device.address} …")
         val conn = CompletableDeferred<Boolean>().also { pendingConnect = it }
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
         val ok = try {
@@ -114,11 +114,11 @@ class BleElmTransport(
         }
         if (!ok) {
             close()
-            throw ElmException("Kunde inte ansluta (timeout). Sitter adaptern i och är bilen påslagen?")
+            throw ElmException(context.getString(R.string.err_timeout))
         }
-        log("Ansluten. Förhandlar MTU …")
+        log("Connected. Negotiating MTU …")
 
-        val g = gatt ?: throw ElmException("GATT saknas")
+        val g = gatt ?: throw ElmException("GATT missing")
         val mtuDef = CompletableDeferred<Int>().also { pendingMtu = it }
         if (g.requestMtu(185)) {
             mtu = try { withTimeout(3_000) { mtuDef.await() } } catch (e: TimeoutCancellationException) { 23 }
@@ -129,12 +129,12 @@ class BleElmTransport(
         val svc = CompletableDeferred<Boolean>().also { pendingServices = it }
         g.discoverServices()
         val found = try { withTimeout(10_000) { svc.await() } } catch (e: TimeoutCancellationException) { false }
-        if (!found) throw ElmException("Hittade inga Bluetooth-tjänster")
+        if (!found) throw ElmException(context.getString(R.string.err_no_services))
 
         pickCharacteristics(g)
-        val rx = rxChar ?: throw ElmException("Hittade ingen dataport i adaptern (se Logg)")
+        val rx = rxChar ?: throw ElmException(context.getString(R.string.err_no_port))
         enableNotifications(g, rx)
-        log("Klar: RX=${rx.uuid.short()} TX=${txChar?.uuid?.short()}")
+        log("Ready: RX=${rx.uuid.short()} TX=${txChar?.uuid?.short()}")
     }
 
     private fun UUID.short(): String {
@@ -152,7 +152,7 @@ class BleElmTransport(
         val cands = mutableListOf<Cand>()
         for (s in g.services) {
             val sid = shortId(s.uuid)
-            log("Tjänst ${s.uuid.short()}")
+            log("Service ${s.uuid.short()}")
             s.characteristics.forEach { c ->
                 val p = c.properties
                 val flags = buildList {
@@ -189,7 +189,7 @@ class BleElmTransport(
     private suspend fun enableNotifications(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
         g.setCharacteristicNotification(c, true)
         val desc = c.getDescriptor(cccdUuid) ?: run {
-            log("Ingen CCCD – fortsätter ändå")
+            log("No CCCD – continuing anyway")
             return
         }
         val value = if (c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) {
@@ -207,13 +207,13 @@ class BleElmTransport(
             g.writeDescriptor(desc)
         }
         try { withTimeout(3_000) { done.await() } } catch (e: TimeoutCancellationException) {
-            log("CCCD-svar uteblev – fortsätter ändå")
+            log("No CCCD response – continuing anyway")
         }
     }
 
     private suspend fun writeRaw(bytes: ByteArray) {
-        val g = gatt ?: throw ElmException("Inte ansluten")
-        val c = txChar ?: throw ElmException("Ingen skrivport")
+        val g = gatt ?: throw ElmException("Not connected")
+        val c = txChar ?: throw ElmException("No write characteristic")
         val noResp = c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0 &&
             c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE == 0
         val type = if (noResp) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
@@ -250,7 +250,7 @@ class BleElmTransport(
             withTimeout(timeoutMs) { def.await() }
         } catch (e: TimeoutCancellationException) {
             val partial = synchronized(lock) { buffer.toString().also { buffer.clear() } }
-            throw ElmException("Timeout på '$cmd'" + if (partial.isNotBlank()) " (delsvar: ${partial.trim()})" else "")
+            throw ElmException("Timeout on '$cmd'" + if (partial.isNotBlank()) " (partial: ${partial.trim()})" else "")
         } finally {
             pendingResponse = null
         }

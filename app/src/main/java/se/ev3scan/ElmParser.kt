@@ -1,6 +1,9 @@
 package se.ev3scan
 
-class ElmException(message: String) : Exception(message)
+open class ElmException(message: String) : Exception(message)
+
+/** Bluetooth-anslutningen bröts. */
+class DisconnectedException : ElmException("Bluetooth disconnected")
 
 /**
  * Tolkar textsvar från en ELM327-adapter och sätter ihop ISO-TP-ramar (CAN, 11-bit)
@@ -26,7 +29,7 @@ object ElmParser {
     /** Returnerar hela ISO-TP-nyttolasten (t.ex. 62 01 01 ...). */
     fun assemble(raw: String, rxHeader: String? = null): ByteArray {
         val lines = cleanLines(raw)
-        if (lines.isEmpty()) throw ElmException("Tomt svar")
+        if (lines.isEmpty()) throw ElmException("Empty response")
         for (l in lines) {
             val compact = l.replace(".", "")
             if (ERRORS.any { compact.startsWith(it) || compact == it }) throw ElmException(l)
@@ -57,7 +60,7 @@ object ElmParser {
             } else l
             if (data.length >= 2) frames.add(hexToBytes(data))
         }
-        if (frames.isEmpty()) throw ElmException("Inga ramar i svaret")
+        if (frames.isEmpty()) throw ElmException("No frames in response")
 
         val out = ArrayList<Byte>()
         var expected = -1
@@ -95,13 +98,13 @@ object ElmParser {
         val p = assemble(raw, rxHeader)
         if (p.isNotEmpty() && (p[0].toInt() and 0xFF) == 0x7F) {
             val nrc = if (p.size >= 3) "%02X".format(p[2].toInt() and 0xFF) else "?"
-            throw ElmException("Negativt svar (NRC $nrc)")
+            throw ElmException("Negative response (NRC $nrc)")
         }
         if (p.size < 3 || (p[0].toInt() and 0xFF) != 0x62) {
-            throw ElmException("Oväntat svar: ${p.toHex()}")
+            throw ElmException("Unexpected response: ${p.toHex()}")
         }
         val gotDid = ((p[1].toInt() and 0xFF) shl 8) or (p[2].toInt() and 0xFF)
-        if (gotDid != did) throw ElmException("Fel DID: %04X".format(gotDid))
+        if (gotDid != did) throw ElmException("Wrong DID: %04X".format(gotDid))
         return p.copyOfRange(3, p.size)
     }
 

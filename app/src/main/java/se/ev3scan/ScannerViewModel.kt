@@ -36,7 +36,7 @@ data class FoundDevice(val address: String, val name: String?, val rssi: Int) {
 
 data class UiState(
     val conn: ConnState = ConnState.IDLE,
-    val status: String = "Inte ansluten",
+    val status: String = "",
     val devices: List<FoundDevice> = emptyList(),
     val lastAddress: String? = null,
     val elmVersion: String? = null,
@@ -92,7 +92,10 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
     init {
+        _state.update { it.copy(status = str(R.string.st_not_connected)) }
         _state.update { it.copy(lastAddress = prefs.getString("last_address", null)) }
     }
 
@@ -123,22 +126,22 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onScanFailed(errorCode: Int) {
-            log("Skanning misslyckades (kod $errorCode)")
-            _state.update { it.copy(conn = ConnState.IDLE, status = "Skanning misslyckades ($errorCode)") }
+            log("Scan failed (code $errorCode)")
+            _state.update { it.copy(conn = ConnState.IDLE, status = str(R.string.st_scan_failed, errorCode)) }
         }
     }
 
     fun startScan() {
         val scanner = btManager?.adapter?.bluetoothLeScanner ?: run {
-            _state.update { it.copy(status = "Bluetooth är avstängt") }
+            _state.update { it.copy(status = str(R.string.st_bt_off)) }
             return
         }
-        _state.update { it.copy(conn = ConnState.SCANNING, status = "Söker efter adaptern …", devices = emptyList()) }
+        _state.update { it.copy(conn = ConnState.SCANNING, status = str(R.string.st_searching), devices = emptyList()) }
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         try {
             scanner.startScan(null, settings, scanCallback)
         } catch (e: Exception) {
-            log("Kunde inte starta skanning: ${e.message}")
+            log("Could not start scan: ${e.message}")
         }
         scanStopJob?.cancel()
         scanStopJob = viewModelScope.launch {
@@ -151,7 +154,7 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
         try { btManager?.adapter?.bluetoothLeScanner?.stopScan(scanCallback) } catch (_: Exception) { }
         scanStopJob?.cancel()
         _state.update {
-            if (it.conn == ConnState.SCANNING) it.copy(conn = ConnState.IDLE, status = "Välj adapter i listan") else it
+            if (it.conn == ConnState.SCANNING) it.copy(conn = ConnState.IDLE, status = str(R.string.st_pick)) else it
         }
     }
 
@@ -166,33 +169,33 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
         stopScan()
         val adapter = btManager?.adapter ?: return
         val device: BluetoothDevice = try { adapter.getRemoteDevice(address) } catch (e: Exception) {
-            log("Ogiltig adress $address"); return
+            log("Invalid address $address"); return
         }
         pollJob?.cancel()
         transport?.close()
         currentHeader = null
         val t = BleElmTransport(getApplication<Application>(), ::log) {
-            log("Anslutningen bröts")
+            log("Connection lost")
             pollJob?.cancel()
-            _state.update { it.copy(conn = ConnState.IDLE, status = "Anslutningen bröts") }
+            _state.update { it.copy(conn = ConnState.IDLE, status = str(R.string.st_lost)) }
         }
         transport = t
-        _state.update { it.copy(conn = ConnState.CONNECTING, status = "Ansluter …") }
+        _state.update { it.copy(conn = ConnState.CONNECTING, status = str(R.string.st_connecting)) }
 
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 t.connect(device)
                 prefs.edit().putString("last_address", address).apply()
-                _state.update { it.copy(lastAddress = address, conn = ConnState.INITIALIZING, status = "Initierar adaptern …") }
+                _state.update { it.copy(lastAddress = address, conn = ConnState.INITIALIZING, status = str(R.string.st_init)) }
                 initElm(t)
-                _state.update { it.copy(conn = ConnState.CONNECTED, status = "Ansluten") }
+                _state.update { it.copy(conn = ConnState.CONNECTED, status = str(R.string.st_connected)) }
                 pollLoop(t)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                log("Fel: ${e.message}")
+                log("Error: ${e.message}")
                 t.close()
-                _state.update { it.copy(conn = ConnState.IDLE, status = e.message ?: "Fel") }
+                _state.update { it.copy(conn = ConnState.IDLE, status = e.message ?: str(R.string.st_error)) }
             }
         }
     }
@@ -201,7 +204,7 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
         pollJob?.cancel()
         transport?.close()
         transport = null
-        _state.update { it.copy(conn = ConnState.IDLE, status = "Frånkopplad") }
+        _state.update { it.copy(conn = ConnState.IDLE, status = str(R.string.st_disconnected)) }
     }
 
     private suspend fun cmd(t: BleElmTransport, c: String, timeout: Long = 2_500, quiet: Boolean = false): String {
@@ -266,28 +269,28 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
         if (full) {
             try { c = VcmsDecoder.applyE003(c, readDid(t, VcmsDecoder.DID_E003, VcmsDecoder.TX, VcmsDecoder.RX, true)) } catch (_: ElmException) { }
         }
-        if (ok != _state.value.vcmsOk) log(if (ok) "Laddstyrenheten (744) svarar" else "Laddstyrenheten (744) svarar inte")
+        if (ok != _state.value.vcmsOk) log(if (ok) "Charging control unit (744) responding" else "Charging control unit (744) not responding")
         _state.update { it.copy(charger = c, vcmsOk = ok) }
     }
 
     /** Läser alla relevanta DID:ar och returnerar råsvaren som text att dela. */
     suspend fun dumpRaw(): String {
-        val t = transport ?: return "Inte ansluten"
+        val t = transport ?: return "Not connected"
         val sb = StringBuilder()
-        sb.append("EV3 Scan rådump ").append(Date()).append('\n')
+        sb.append("EV3 Scan raw dump ").append(Date()).append('\n')
         sb.append("Adapter: ").append(_state.value.elmVersion).append('\n')
         val m = _state.value.main
-        sb.append("Tolkat: SoC=${m?.socBms} I=${m?.currentA}A U=${m?.voltageV}V rpm=${m?.motorRpm} laddar=${_state.value.isCharging}\n\n")
+        sb.append("Decoded: SoC=${m?.socBms} I=${m?.currentA}A U=${m?.voltageV}V rpm=${m?.motorRpm} charging=${_state.value.isCharging}\n\n")
         val list = listOf(
             Triple("7E4", "7EC", 0x0101), Triple("7E4", "7EC", 0x0105), Triple("7E4", "7EC", 0x0106),
             Triple("744", "74C", 0xE001), Triple("744", "74C", 0xE002),
             Triple("744", "74C", 0xE003), Triple("744", "74C", 0xE004),
         )
         for ((tx, rx, did) in list) {
-            val raw = try { rawDid(t, tx, rx, did) } catch (e: Exception) { "FEL: ${e.message}" }
+            val raw = try { rawDid(t, tx, rx, did) } catch (e: Exception) { "ERROR: ${e.message}" }
             sb.append("[$tx 22%04X]\n".format(did)).append(raw.trim().replace("\r", "\n")).append("\n\n")
         }
-        log("Rådump klar (${list.size} DID:ar)")
+        log("Raw dump done (${list.size} DIDs)")
         return sb.toString()
     }
 
@@ -306,7 +309,7 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
                         main = m,
                         lastUpdate = System.currentTimeMillis(),
                         errorStreak = 0,
-                        status = "Ansluten",
+                        status = str(R.string.st_connected),
                         peakDischargeKw = maxOf(s.peakDischargeKw, p),
                         peakChargeKw = maxOf(s.peakChargeKw, -p),
                     )
@@ -342,11 +345,11 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update {
                     it.copy(
                         errorStreak = streak,
-                        status = if (streak >= 3) "Inget svar från batteriet – är bilen påslagen (READY eller laddar)?" else it.status,
+                        status = if (streak >= 3) str(R.string.st_no_answer) else it.status,
                     )
                 }
-                if (streak <= 3 || streak % 10 == 0) log("Läsfel: ${e.message}")
-                if (e.message?.contains("frånkopplad") == true) throw e
+                if (streak <= 3 || streak % 10 == 0) log("Read error: ${e.message}")
+                if (e is DisconnectedException) throw e
                 delay(if (streak >= 3) 2_000 else 500)
             }
         }
@@ -354,7 +357,7 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Manuellt kommando från Logg-fliken. */
     fun sendManual(c: String) {
-        val t = transport ?: run { log("Inte ansluten"); return }
+        val t = transport ?: run { log("Not connected"); return }
         val command = c.trim().uppercase()
         if (command.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
@@ -364,7 +367,7 @@ class ScannerViewModel(app: Application) : AndroidViewModel(app) {
                     cmd(t, command, 5_000)
                 }
             } catch (e: Exception) {
-                log("Fel: ${e.message}")
+                log("Error: ${e.message}")
             }
         }
     }
