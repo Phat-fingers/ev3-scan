@@ -64,12 +64,13 @@ jobs:
             echo "Ingen VT_API_KEY – hoppar över VirusTotal"
             exit 0
           fi
-          # Ladda upp och vänta på resultatet (max ~5 min). Ett fel här stoppar inte releasen.
+          # Ladda upp och vänta på resultatet. Ett fel här stoppar inte releasen.
           ID=$(curl -sS -X POST https://www.virustotal.com/api/v3/files \
                  -H "x-apikey: $VT_API_KEY" -F "file=@$APK" | jq -r '.data.id // empty') || true
           if [ -z "$ID" ]; then echo "Uppladdning misslyckades"; exit 0; fi
-          for i in $(seq 1 20); do
-            sleep 15
+          # Gratis-API: max 4 anrop/minut, så vi kollar var 20:e sekund (max ~6 min)
+          for i in $(seq 1 18); do
+            sleep 20
             R=$(curl -sS https://www.virustotal.com/api/v3/analyses/$ID -H "x-apikey: $VT_API_KEY") || continue
             if [ "$(echo "$R" | jq -r '.data.attributes.status')" = "completed" ]; then
               MAL=$(echo "$R" | jq '.data.attributes.stats.malicious')
