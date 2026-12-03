@@ -4,7 +4,7 @@ Gratis Android-app som läser batteri- och laddningsdata direkt från en **Kia E
 Bluetooth OBD2-adapter. Ingen reklam, ingen inloggning, ingen data lämnar telefonen.
 
 > 🇬🇧 *Free Android app that reads battery and charging data from a Kia EV3 through a
-> Bluetooth LE (ELM327) OBD2 adapter. Swedish UI. See [English summary](#english-summary).*
+> Bluetooth LE (ELM327) OBD2 adapter. The app follows your phone's language (English or Swedish). See [English summary](#english-summary).*
 
 <p>
   <img src="https://raw.githubusercontent.com/Phat-fingers/ev3-scan/screenshots/charging_sv.png" width="260" alt="Snabbladdning">
