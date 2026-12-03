@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.github.takahirom.roborazzi")
 }
 
 val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
@@ -55,6 +56,10 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // Robolectric behöver resurserna för att rendera skärmdumpar
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -70,4 +75,13 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
+
+    // Skärmdumpar renderade utan telefon (./gradlew recordRoborazziDebug)
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.38.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.38.0")
+    debugImplementation(composeBom)
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

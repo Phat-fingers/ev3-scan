@@ -44,6 +44,24 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle --no-daemon testDebugUnitTest assembleRelease
 
+      - name: Render screenshots
+        continue-on-error: true
+        run: gradle --no-daemon recordRoborazziDebug --tests 'se.ev3scan.ScreenshotTest'
+
+      - name: Publish screenshots
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls app/screenshots/*.png
+          mkdir -p "$RUNNER_TEMP/shots" && cp app/screenshots/*.png "$RUNNER_TEMP/shots/"
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b screenshots
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+            commit -qm "Skärmdumpar från build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" screenshots
+
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk "EV3Scan-${{ github.run_number }}.apk"
 

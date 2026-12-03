@@ -89,21 +89,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Green,
-                    secondary = Blue,
-                    background = Bg,
-                    surface = Bg,
-                    onBackground = TextMain,
-                    onSurface = TextMain,
-                )
-            ) {
-                // contentColor gör att all text utan egen färg blir ljus i stället för svart
-                Surface(modifier = Modifier.fillMaxSize(), color = Bg, contentColor = TextMain) {
-                    App(vm, ::hasPermissions)
-                }
-            }
+            Ev3Theme { App(vm, ::hasPermissions) }
         }
     }
 
@@ -117,6 +103,25 @@ class MainActivity : ComponentActivity() {
     fun hasPermissions(): Array<String> = requiredPermissions().filter {
         ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
     }.toTypedArray()
+}
+
+@Composable
+fun Ev3Theme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Green,
+            secondary = Blue,
+            background = Bg,
+            surface = Bg,
+            onBackground = TextMain,
+            onSurface = TextMain,
+        )
+    ) {
+        // contentColor gör att all text utan egen färg blir ljus i stället för svart
+        Surface(modifier = Modifier.fillMaxSize(), color = Bg, contentColor = TextMain) {
+            content()
+        }
+    }
 }
 
 private fun f(v: Double?, dec: Int = 1, unit: String = ""): String =
@@ -261,8 +266,8 @@ fun ConnectScreen(
 // ---------------- Ansluten ----------------
 
 @Composable
-fun ConnectedScreen(vm: ScannerViewModel, s: UiState) {
-    var tab by remember { mutableIntStateOf(0) }
+fun ConnectedScreen(vm: ScannerViewModel, s: UiState, initialTab: Int = 0) {
+    var tab by remember { mutableIntStateOf(initialTab) }
     DisposableEffect(tab) {
         vm.cellsVisible = tab == 1
         onDispose { vm.cellsVisible = false }
