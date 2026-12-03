@@ -7,10 +7,11 @@ Bluetooth OBD2-adapter. Ingen reklam, ingen inloggning, ingen data lämnar telef
 > Bluetooth LE (ELM327) OBD2 adapter. Swedish UI. See [English summary](#english-summary).*
 
 <p>
-  <img src="docs/laddning.jpg" width="240" alt="Laddning">
-  <img src="docs/batteri.jpg" width="240" alt="Batteri">
-  <img src="docs/status.jpg" width="240" alt="Status">
+  <img src="https://raw.githubusercontent.com/Phat-fingers/ev3-scan/screenshots/charging_sv.png" width="260" alt="Snabbladdning">
+  <img src="https://raw.githubusercontent.com/Phat-fingers/ev3-scan/screenshots/charging_full_sv.png" width="260" alt="Hela batterifliken">
 </p>
+
+<sub>Bilderna renderas automatiskt från appen vid varje bygge, med riktiga värden från en EV3 under snabbladdning.</sub>
 
 ## Vad visas
 
@@ -133,6 +134,12 @@ dela den, men ändrade versioner som sprids måste också vara öppna under GPL-
 Signaldefinitionerna från OBDb omfattas av CC BY-SA 4.0.
 
 ## English summary
+
+<p>
+  <img src="https://raw.githubusercontent.com/Phat-fingers/ev3-scan/screenshots/charging_en.png" width="260" alt="Fast charging">
+  <img src="https://raw.githubusercontent.com/Phat-fingers/ev3-scan/screenshots/charging_full_en.png" width="260" alt="Full battery tab">
+</p>
+
 
 EV3 Scan is a free, read-only Android app for the Kia EV3. With a Bluetooth LE ELM327 adapter
 (tested: UniCarScan UCSI-2100) it shows SoC, SoH, battery/module temperatures, all cell voltages,
